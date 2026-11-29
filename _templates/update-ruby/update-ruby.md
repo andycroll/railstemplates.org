@@ -1,10 +1,10 @@
 ---
 layout: template
 title: Update Ruby
-description: A weekly GitHub Actions workflow that opens a validated PR bumping Ruby to the latest version CI can actually install
+description: A weekly GitHub Actions workflow that opens a validated PR bumping Ruby to the latest version CI can actually install, and merges it once CI passes
 ---
 
-Adds a single `.github/workflows/update-ruby.yml`. Once a week (and any time you trigger it by hand) it checks for a newer Ruby, and if one exists it opens a pull request that bumps your Ruby version — but only after proving the app installs and its tests pass on that version. No gems, no secrets, nothing else to configure.
+Adds a single `.github/workflows/update-ruby.yml`. Once a week (and any time you trigger it by hand) it checks for a newer Ruby, and if one exists it opens a pull request that bumps your Ruby version — but only after proving the app installs and its tests pass on that version. Once your CI passes on the pull request, it merges itself. No gems, no secrets.
 
 ## What It Does
 
@@ -15,6 +15,13 @@ Adds a single `.github/workflows/update-ruby.yml`. Once a week (and any time you
   - `Gemfile.lock` (the `RUBY VERSION` stanza, via `bundle install`)
   - the `Dockerfile` build arg — **only if a `Dockerfile` is present**
 - Validates the bump in the workflow (`bundle install` + `bin/rails db:test:prepare test`) before opening the PR, so the PR is safe to merge as-is
+- Approves your CI run on the PR and enables auto-merge, so the PR lands once `ci.yml` passes
+
+## Getting CI to Run on the PR
+
+Since June 2026, GitHub holds `pull_request` workflow runs on PRs opened by `github-actions[bot]` until someone with write access approves them. Only those runs count toward the PR's required checks, so without approval the PR sits blocked.
+
+The workflow approves the held run from `.github/workflows/ci.yml` itself (`actions: write` lets the built-in `GITHUB_TOKEN` do that), then turns on auto-merge. That's safe here because the workflow wrote the change: a new Ruby version and the lockfile. If your CI workflow has a different file name, change `ci.yml` in the last step.
 
 ## Why "latest installable"
 
@@ -34,13 +41,17 @@ It deliberately does **not** rewrite your `README`, `.tool-versions`, or any oth
 
 This template is a deliberately trimmed-down take on a workflow that had grown app-specific. Left out on purpose:
 
-- **No PAT required.** It validates the bump inside the job and opens the PR with the built-in `GITHUB_TOKEN`. If you *also* want the PR to trigger your normal CI, add a `RUBY_UPDATE_TOKEN` personal access token — the workflow picks it up automatically, no edit needed.
+- **No PAT required.** It opens the PR and approves its CI with the built-in `GITHUB_TOKEN`, so there's no personal access token to create, scope or renew.
 - **No system tests, no browser setup.** It runs `bin/rails db:test:prepare test` — Rails' default Minitest suite. Native gems compiling and your suite passing is the signal that matters for a Ruby bump. If you use RSpec or a custom test task, swap that command; add a `test:system` step too if you want it.
 - **No CI-file parsing.** It pins `ruby/setup-ruby@v1` and reads that same ref's manifest, so it doesn't care how (or whether) your `ci.yml` is structured.
 
 ## Prerequisites
 
-Enable **Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests."** Without it the workflow runs but can't open the PR.
+- **Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests."** Without it the workflow runs but can't open the PR.
+- **Settings → General → "Allow auto-merge."** Without it the workflow opens the PR but fails when it enables auto-merge.
+- **A rule on `main` that requires your CI check.** Auto-merge waits for required checks. Without one, it merges the PR before CI finishes.
+
+A merge made with `GITHUB_TOKEN` doesn't trigger `push` workflows on `main`, so if you deploy on push, the new Ruby goes out with your next deploy.
 
 ## Re-running Safely
 
