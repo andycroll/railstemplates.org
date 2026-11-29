@@ -28,14 +28,14 @@ Setting `sync-interval` to `10s`–`1m` trades a few seconds (or a minute) of *p
 ```yaml
 dbs:
   - path: storage/production.sqlite3
-    replicas:
-      - type: s3
-        bucket: $LITESTREAM_REPLICA_BUCKET
-        path: production
-        endpoint: <your-s3-endpoint>
-        access-key-id: $LITESTREAM_ACCESS_KEY_ID
-        secret-access-key: $LITESTREAM_SECRET_ACCESS_KEY
-        sync-interval: 10s     # ← the tuning this template exists to add
+    replica:
+      type: s3
+      sync-interval: 10s     # ← the tuning this template exists to add
+      bucket: $LITESTREAM_REPLICA_BUCKET
+      path: production
+      endpoint: <your-s3-endpoint>
+      access-key-id: $LITESTREAM_ACCESS_KEY_ID
+      secret-access-key: $LITESTREAM_SECRET_ACCESS_KEY
 ```
 
 Bump it lower only if your recovery-point objective genuinely demands second-level freshness — and only after you've looked at what that costs on your provider's Class A pricing.

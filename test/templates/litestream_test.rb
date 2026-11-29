@@ -33,10 +33,10 @@ class LitestreamTest < TemplateTestCase
       "Template must inject the non-default sync-interval: 10s")
     assert_equal 1, config.scan(/sync-interval: 10s/).count,
       "Expected exactly one sync-interval per replica (the generator scaffolds one replica)"
-    # The injected line is indented deeper than its `- type:` replica header,
-    # so it stays inside the replica mapping and the YAML remains valid.
-    assert_match(/^ {8}sync-interval: 10s/, config,
-      "sync-interval should be indented to sit inside the replica mapping")
+    # The injected line must land inside the replica mapping, not beside it,
+    # so the YAML parses with sync-interval as a replica setting.
+    assert_equal "10s", YAML.safe_load(config).dig("dbs", 0, "replica", "sync-interval"),
+      "sync-interval should sit inside the database's replica mapping"
 
     # The gem's own verification job, scheduled daily under the existing
     # production: key. An unread replica isn't a backup, and the 10s

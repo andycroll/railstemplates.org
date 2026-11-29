@@ -39,12 +39,14 @@ after_bundle do
     if File.read(litestream_yml).include?("sync-interval:")
       say "sync-interval already set in config/litestream.yml, leaving it alone.", :yellow
     else
-      # Insert a sync-interval line after every `- type:` replica header,
-      # matching that line's indentation so the YAML stays valid. The
-      # `- type:` marker is two spaces deeper than the replica list item.
-      injected = File.read(litestream_yml).gsub(/^(\s*)- type: .*\n/) do
+      # Insert a sync-interval line after every replica's `type:` line, at that
+      # key's indentation so the YAML stays valid. litestream-ruby >= 0.16
+      # (Litestream 0.5) generates one `replica:` mapping per database
+      # (`type: s3`); older versions generated a `replicas:` list (`- type: s3`),
+      # whose keys sit two spaces deeper than the `- ` marker.
+      injected = File.read(litestream_yml).gsub(/^( *)(- )?type: .*\n/) do
         replica_line = Regexp.last_match(0)
-        indent = Regexp.last_match(1) + "  "
+        indent = Regexp.last_match(1) + (Regexp.last_match(2) ? "  " : "")
         replica_line +
           "#{indent}# Cost/latency tuning: 1s (Litestream's default) writes to\n" \
           "#{indent}# object storage every second — millions of Class A ops/month.\n" \
