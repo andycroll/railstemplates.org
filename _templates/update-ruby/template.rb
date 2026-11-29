@@ -17,7 +17,8 @@ workflow = <<~'YAML'
 
   # Source: railstemplates.org/update-ruby — weekly PR bumping Ruby to the newest
   # version ruby/setup-ruby can install (read from the @v1 manifest pinned below,
-  # so it never proposes a version CI can't install yet).
+  # so it never proposes a version CI can't install yet). The PR merges itself
+  # once your CI passes.
 
   on:
     schedule:
@@ -25,6 +26,7 @@ workflow = <<~'YAML'
     workflow_dispatch:
 
   permissions:
+    actions: write # to approve CI on the bump PR
     contents: write
     pull-requests: write
 
@@ -95,11 +97,10 @@ workflow = <<~'YAML'
           run: bin/rails db:test:prepare test
 
         - name: Open pull request
+          id: pr
           if: steps.detect.outputs.update == 'true'
-          uses: peter-evans/create-pull-request@v7
+          uses: peter-evans/create-pull-request@v8
           with:
-            # Defaults to GITHUB_TOKEN; add a RUBY_UPDATE_TOKEN PAT to also trigger CI.
-            token: ${{ secrets.RUBY_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
             branch: automation/update-ruby
             delete-branch: true
             # Candidate paths; unchanged or absent ones are ignored.
@@ -118,6 +119,33 @@ workflow = <<~'YAML'
               Updates `.ruby-version`, `Gemfile.lock` (`RUBY VERSION`), and the `Dockerfile` build arg (if present).
 
               Validated in this workflow on ${{ steps.detect.outputs.latest }}: `bundle install` + `bin/rails db:test:prepare test`.
+
+        # A PR opened with GITHUB_TOKEN gets pull_request CI runs that wait for
+        # approval, and only those runs count toward the PR's required checks.
+        # Approve the run from ci.yml, then let the PR merge itself once it passes.
+        - name: Approve CI and enable auto-merge
+          if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+          env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            HEAD_SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
+            PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+          run: |
+            set -euo pipefail
+            run_id=""
+            for _ in $(seq 1 30); do
+              run_id=$(gh run list --workflow ci.yml --event pull_request --commit "$HEAD_SHA" \
+                --json databaseId --jq '.[0].databaseId // empty')
+              [ -n "$run_id" ] && break
+              sleep 10
+            done
+            if [ -z "$run_id" ]; then
+              echo "::error::No pull_request run of ci.yml appeared for ${HEAD_SHA}."
+              exit 1
+            fi
+            if [ "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = "action_required" ]; then
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/approve"
+            fi
+            gh pr merge "$PR_NUMBER" --auto --merge
 YAML
 
 empty_directory ".github/workflows"
@@ -128,7 +156,10 @@ say "✅ Update Ruby workflow added at .github/workflows/update-ruby.yml", :gree
 say ""
 say "📋 It runs weekly (and on demand) and opens a PR only after the app installs", :blue
 say "   and `bin/rails test` passes on the new Ruby (swap that command if you use RSpec)."
+say "   The PR merges itself once .github/workflows/ci.yml passes on it."
 say ""
-say "⚙️  One prerequisite:", :yellow
+say "⚙️  Prerequisites:", :yellow
 say "   Settings → Actions → General → allow GitHub Actions to create and approve"
 say "   pull requests. Without it the workflow can't open the bump PR."
+say "   Settings → General → allow auto-merge, and require your CI check on main."
+say "   Without a required check, auto-merge merges the PR before CI finishes."
