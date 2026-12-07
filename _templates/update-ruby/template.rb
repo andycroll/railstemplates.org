@@ -39,9 +39,6 @@ workflow = <<~'YAML'
     # your stack, e.g. `bundle exec rspec`, `bundle exec rake test` (Sinatra),
     # or `bundle exec jekyll build` (Jekyll).
     TEST_COMMAND: bin/rails db:test:prepare test
-    # The file name of your CI workflow in .github/workflows. Its run on the
-    # bump PR is approved so it can pass and auto-merge the PR.
-    CI_WORKFLOW: ci.yml
 
   jobs:
     update-ruby:
@@ -131,7 +128,7 @@ workflow = <<~'YAML'
 
         # A PR opened with GITHUB_TOKEN gets pull_request CI runs that wait for
         # approval, and only those runs count toward the PR's required checks.
-        # Approve the run from CI_WORKFLOW, then let the PR merge itself once it passes.
+        # Approve the run from ci.yml, then let the PR merge itself once it passes.
         - name: Approve CI and enable auto-merge
           if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
           env:
@@ -142,13 +139,13 @@ workflow = <<~'YAML'
             set -euo pipefail
             run_id=""
             for _ in $(seq 1 30); do
-              run_id=$(gh run list --workflow "$CI_WORKFLOW" --event pull_request --commit "$HEAD_SHA" \
+              run_id=$(gh run list --workflow ci.yml --event pull_request --commit "$HEAD_SHA" \
                 --json databaseId --jq '.[0].databaseId // empty')
               [ -n "$run_id" ] && break
               sleep 10
             done
             if [ -z "$run_id" ]; then
-              echo "::error::No pull_request run of ${CI_WORKFLOW} appeared for ${HEAD_SHA}."
+              echo "::error::No pull_request run of ci.yml appeared for ${HEAD_SHA}."
               exit 1
             fi
             if [ "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = "action_required" ]; then
@@ -165,7 +162,7 @@ say "✅ Update Ruby workflow added at .github/workflows/update-ruby.yml", :gree
 say ""
 say "📋 It runs weekly (and on demand) and opens a PR only after the app installs", :blue
 say "   and `bin/rails test` passes on the new Ruby. Using RSpec? Change TEST_COMMAND."
-say "   The PR merges itself once .github/workflows/ci.yml passes on it (see CI_WORKFLOW)."
+say "   The PR merges itself once .github/workflows/ci.yml passes on it."
 say ""
 say "⚙️  Prerequisites:", :yellow
 say "   Settings → Actions → General → allow GitHub Actions to create and approve"
