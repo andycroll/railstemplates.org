@@ -128,7 +128,8 @@ workflow = <<~'YAML'
 
         # A PR opened with GITHUB_TOKEN gets pull_request CI runs that wait for
         # approval, and only those runs count toward the PR's required checks.
-        # Approve the run from ci.yml, then let the PR merge itself once it passes.
+        # Approve every held run on the bump commit, whatever your CI workflows are
+        # called, then let the PR merge itself once the required checks pass.
         - name: Approve CI and enable auto-merge
           if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
           env:
@@ -137,19 +138,22 @@ workflow = <<~'YAML'
             PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
           run: |
             set -euo pipefail
-            run_id=""
+            # Runs turn up a few seconds after the PR, so keep looking until
+            # some have appeared and none are still held.
+            runs=0
             for _ in $(seq 1 30); do
-              run_id=$(gh run list --workflow ci.yml --event pull_request --commit "$HEAD_SHA" \
-                --json databaseId --jq '.[0].databaseId // empty')
-              [ -n "$run_id" ] && break
+              runs=$(gh run list --event pull_request --commit "$HEAD_SHA" --json databaseId --jq length)
+              held=$(gh run list --event pull_request --commit "$HEAD_SHA" \
+                --json databaseId,conclusion --jq '.[] | select(.conclusion == "action_required") | .databaseId')
+              for run_id in $held; do
+                gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/approve"
+              done
+              [ "$runs" -gt 0 ] && [ -z "$held" ] && break
               sleep 10
             done
-            if [ -z "$run_id" ]; then
-              echo "::error::No pull_request run of ci.yml appeared for ${HEAD_SHA}."
+            if [ "$runs" -eq 0 ]; then
+              echo "::error::No pull_request runs appeared for ${HEAD_SHA}."
               exit 1
-            fi
-            if [ "$(gh run view "$run_id" --json conclusion --jq .conclusion)" = "action_required" ]; then
-              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/approve"
             fi
             gh pr merge "$PR_NUMBER" --auto --merge
 YAML
@@ -162,7 +166,7 @@ say "✅ Update Ruby workflow added at .github/workflows/update-ruby.yml", :gree
 say ""
 say "📋 It runs weekly (and on demand) and opens a PR only after the app installs", :blue
 say "   and `bin/rails test` passes on the new Ruby. Using RSpec? Change TEST_COMMAND."
-say "   The PR merges itself once .github/workflows/ci.yml passes on it."
+say "   The PR merges itself once your required CI checks pass on it."
 say ""
 say "⚙️  Prerequisites:", :yellow
 say "   Settings → Actions → General → allow GitHub Actions to create and approve"

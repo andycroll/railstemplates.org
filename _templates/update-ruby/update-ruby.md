@@ -15,13 +15,13 @@ Adds a single `.github/workflows/update-ruby.yml`. Once a week (and any time you
   - `Gemfile.lock` (the `RUBY VERSION` stanza, via `bundle install`)
   - the `Dockerfile` build arg — **only if a `Dockerfile` is present**
 - Validates the bump in the workflow (`bundle install` + `TEST_COMMAND`, which defaults to `bin/rails db:test:prepare test`) before opening the PR, so the PR is safe to merge as-is
-- Approves your CI run on the PR and enables auto-merge, so the PR lands once `ci.yml` passes
+- Approves your CI run on the PR and enables auto-merge, so the PR lands once your required checks pass
 
 ## Getting CI to Run on the PR
 
 Since June 2026, GitHub holds `pull_request` workflow runs on PRs opened by `github-actions[bot]` until someone with write access approves them. Only those runs count toward the PR's required checks, so without approval the PR sits blocked.
 
-The workflow approves the held run from `.github/workflows/ci.yml` itself (`actions: write` lets the built-in `GITHUB_TOKEN` do that), then turns on auto-merge. That's safe here because the workflow wrote the change: a new Ruby version and the lockfile. If your CI workflow has a different file name, rename it to `ci.yml`.
+The workflow approves every held run on its own commit itself (`actions: write` lets the built-in `GITHUB_TOKEN` do that), then turns on auto-merge. It doesn't need to know what your CI workflows are called. That's safe here because the workflow wrote the change: a new Ruby version and the lockfile.
 
 ## Why "latest installable"
 
@@ -43,11 +43,11 @@ This template is a deliberately trimmed-down take on a workflow that had grown a
 
 - **No PAT required.** It opens the PR and approves its CI with the built-in `GITHUB_TOKEN`, so there's no personal access token to create, scope or renew.
 - **No system tests, no browser setup.** It runs `bin/rails db:test:prepare test` — Rails' default Minitest suite. Native gems compiling and your suite passing is the signal that matters for a Ruby bump. If you use RSpec or a custom test task, change `TEST_COMMAND`; add `test:system` to it too if you want it.
-- **No CI-file parsing.** It pins `ruby/setup-ruby@v1` and reads that same ref's manifest, so it doesn't care how (or whether) your `ci.yml` is structured.
+- **No CI-file parsing.** It pins `ruby/setup-ruby@v1` and reads that same ref's manifest, so it doesn't care how (or whether) your CI workflow is structured.
 
 ## Not Using Rails?
 
-The workflow works for any Ruby project with a `.ruby-version` and a `Gemfile.lock`, such as a Sinatra app or a Jekyll site. You can't run a Rails template there, so copy the YAML from the source below into `.github/workflows/update-ruby.yml` and change `TEST_COMMAND` near the top. Name your CI workflow `ci.yml` too, so the workflow can find and approve its run.
+The workflow works for any Ruby project with a `.ruby-version` and a `Gemfile.lock`, such as a Sinatra app or a Jekyll site. You can't run a Rails template there, so copy the YAML from the source below into `.github/workflows/update-ruby.yml` and change `TEST_COMMAND` near the top.
 
 | Project | `TEST_COMMAND` |
 |---------|----------------|
