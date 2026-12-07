@@ -21,7 +21,7 @@ Adds a single `.github/workflows/update-ruby.yml`. Once a week (and any time you
 
 Since June 2026, GitHub holds `pull_request` workflow runs on PRs opened by `github-actions[bot]` until someone with write access approves them. Only those runs count toward the PR's required checks, so without approval the PR sits blocked.
 
-The workflow approves the held run from `.github/workflows/ci.yml` itself (`actions: write` lets the built-in `GITHUB_TOKEN` do that), then turns on auto-merge. That's safe here because the workflow wrote the change: a new Ruby version and the lockfile. If your CI workflow has a different file name, change `ci.yml` in the last step.
+The workflow approves the held run from `.github/workflows/ci.yml` itself (`actions: write` lets the built-in `GITHUB_TOKEN` do that), then turns on auto-merge. That's safe here because the workflow wrote the change: a new Ruby version and the lockfile. If your CI workflow has a different file name, rename it to `ci.yml`.
 
 ## Why "latest installable"
 
@@ -47,7 +47,7 @@ This template is a deliberately trimmed-down take on a workflow that had grown a
 
 ## Not Using Rails?
 
-The workflow works for any Ruby project with a `.ruby-version` and a `Gemfile.lock`, such as a Sinatra app or a Jekyll site. You can't run a Rails template there, so copy the YAML from the source below into `.github/workflows/update-ruby.yml` and change `TEST_COMMAND` near the top:
+The workflow works for any Ruby project with a `.ruby-version` and a `Gemfile.lock`, such as a Sinatra app or a Jekyll site. You can't run a Rails template there, so copy the YAML from the source below into `.github/workflows/update-ruby.yml` and change `TEST_COMMAND` near the top. Name your CI workflow `ci.yml` too, so the workflow can find and approve its run.
 
 | Project | `TEST_COMMAND` |
 |---------|----------------|
