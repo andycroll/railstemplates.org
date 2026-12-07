@@ -14,7 +14,7 @@ Adds a single `.github/workflows/update-ruby.yml`. Once a week (and any time you
   - `.ruby-version` (the source of truth)
   - `Gemfile.lock` (the `RUBY VERSION` stanza, via `bundle install`)
   - the `Dockerfile` build arg — **only if a `Dockerfile` is present**
-- Validates the bump in the workflow (`bundle install` + `bin/rails db:test:prepare test`) before opening the PR, so the PR is safe to merge as-is
+- Validates the bump in the workflow (`bundle install` + `TEST_COMMAND`, which defaults to `bin/rails db:test:prepare test`) before opening the PR, so the PR is safe to merge as-is
 - Approves your CI run on the PR and enables auto-merge, so the PR lands once `ci.yml` passes
 
 ## Getting CI to Run on the PR
@@ -42,8 +42,19 @@ It deliberately does **not** rewrite your `README`, `.tool-versions`, or any oth
 This template is a deliberately trimmed-down take on a workflow that had grown app-specific. Left out on purpose:
 
 - **No PAT required.** It opens the PR and approves its CI with the built-in `GITHUB_TOKEN`, so there's no personal access token to create, scope or renew.
-- **No system tests, no browser setup.** It runs `bin/rails db:test:prepare test` — Rails' default Minitest suite. Native gems compiling and your suite passing is the signal that matters for a Ruby bump. If you use RSpec or a custom test task, swap that command; add a `test:system` step too if you want it.
+- **No system tests, no browser setup.** It runs `bin/rails db:test:prepare test` — Rails' default Minitest suite. Native gems compiling and your suite passing is the signal that matters for a Ruby bump. If you use RSpec or a custom test task, change `TEST_COMMAND`; add `test:system` to it too if you want it.
 - **No CI-file parsing.** It pins `ruby/setup-ruby@v1` and reads that same ref's manifest, so it doesn't care how (or whether) your `ci.yml` is structured.
+
+## Not Using Rails?
+
+The workflow works for any Ruby project with a `.ruby-version` and a `Gemfile.lock`, such as a Sinatra app or a Jekyll site. You can't run a Rails template there, so copy the YAML from the source below into `.github/workflows/update-ruby.yml` and change `TEST_COMMAND` near the top:
+
+| Project | `TEST_COMMAND` |
+|---------|----------------|
+| Rails (default) | `bin/rails db:test:prepare test` |
+| RSpec | `bundle exec rspec` |
+| Sinatra | `bundle exec rake test` |
+| Jekyll | `bundle exec jekyll build` |
 
 ## Prerequisites
 

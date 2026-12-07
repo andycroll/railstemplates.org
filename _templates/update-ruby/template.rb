@@ -34,6 +34,12 @@ workflow = <<~'YAML'
     group: update-ruby
     cancel-in-progress: true
 
+  env:
+    # Proves your app works on the new Ruby before the PR opens. Swap it for
+    # your stack, e.g. `bundle exec rspec`, `bundle exec rake test` (Sinatra),
+    # or `bundle exec jekyll build` (Jekyll).
+    TEST_COMMAND: bin/rails db:test:prepare test
+
   jobs:
     update-ruby:
       runs-on: ubuntu-latest
@@ -94,7 +100,7 @@ workflow = <<~'YAML'
           env:
             RAILS_ENV: test
             RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-          run: bin/rails db:test:prepare test
+          run: ${{ env.TEST_COMMAND }}
 
         - name: Open pull request
           id: pr
@@ -118,7 +124,7 @@ workflow = <<~'YAML'
 
               Updates `.ruby-version`, `Gemfile.lock` (`RUBY VERSION`), and the `Dockerfile` build arg (if present).
 
-              Validated in this workflow on ${{ steps.detect.outputs.latest }}: `bundle install` + `bin/rails db:test:prepare test`.
+              Validated in this workflow on ${{ steps.detect.outputs.latest }}: `bundle install` + `${{ env.TEST_COMMAND }}`.
 
         # A PR opened with GITHUB_TOKEN gets pull_request CI runs that wait for
         # approval, and only those runs count toward the PR's required checks.
@@ -155,7 +161,7 @@ say ""
 say "✅ Update Ruby workflow added at .github/workflows/update-ruby.yml", :green
 say ""
 say "📋 It runs weekly (and on demand) and opens a PR only after the app installs", :blue
-say "   and `bin/rails test` passes on the new Ruby (swap that command if you use RSpec)."
+say "   and `bin/rails test` passes on the new Ruby. Using RSpec? Change TEST_COMMAND."
 say "   The PR merges itself once .github/workflows/ci.yml passes on it."
 say ""
 say "⚙️  Prerequisites:", :yellow

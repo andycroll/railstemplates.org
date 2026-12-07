@@ -22,6 +22,9 @@ class UpdateRubyTest < TemplateTestCase
     assert_match(/actions: write/, workflow, "must be allowed to approve the PR's CI run")
     assert_match(%r{actions/runs/\$\{run_id\}/approve}, workflow, "must approve the held CI run")
     assert_match(/gh pr merge "\$PR_NUMBER" --auto --merge/, workflow, "must enable auto-merge")
+    assert_match(/^  TEST_COMMAND: bin\/rails db:test:prepare test$/, workflow,
+      "the test command must be one top-level setting, defaulting to Rails' suite")
+    assert_match(/run: \$\{\{ env\.TEST_COMMAND \}\}/, workflow, "the test step must run TEST_COMMAND")
 
     # Simplifications: none of the upstream app-specific baggage should survive
     refute_match(/sqlpkg/, workflow, "SQLite extension steps must be dropped")
