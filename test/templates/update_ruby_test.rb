@@ -25,6 +25,8 @@ class UpdateRubyTest < TemplateTestCase
     assert_match(/^  TEST_COMMAND: bin\/rails db:test:prepare test$/, workflow,
       "the test command must be one top-level setting, defaulting to Rails' suite")
     assert_match(/run: \$\{\{ env\.TEST_COMMAND \}\}/, workflow, "the test step must run TEST_COMMAND")
+    assert_match(/^  CI_WORKFLOW: ci\.yml$/, workflow, "the CI workflow name must be one setting, defaulting to ci.yml")
+    assert_match(/gh run list --workflow "\$CI_WORKFLOW"/, workflow, "must approve the run of CI_WORKFLOW")
 
     # Simplifications: none of the upstream app-specific baggage should survive
     refute_match(/sqlpkg/, workflow, "SQLite extension steps must be dropped")
