@@ -42,7 +42,7 @@ YAML
 
 if File.exist?("package.json")
   say "📦 Detected package.json, adding npm ecosystem...", :blue
-  dependabot_yml += <<~YAML
+  dependabot_yml += <<~YAML.indent(2)
 
       - package-ecosystem: npm
         directory: /
@@ -128,7 +128,7 @@ create_file ".github/workflows/dependabot-auto-merge.yml", automerge_yml, skip: 
 
 # Now check for .github/workflows to add github-actions ecosystem
 if Dir.exist?(".github/workflows")
-  dependabot_yml += <<~YAML
+  dependabot_yml += <<~YAML.indent(2)
 
       - package-ecosystem: github-actions
         directory: /
@@ -175,7 +175,7 @@ say "⚠️  Prerequisites for automerge to work:", :yellow
 say "   1. Enable auto-merge in repo settings (Settings → General → Pull Requests)"
 say "   2. Add a branch protection rule for your default branch"
 say "   3. Require status checks to pass (e.g. your CI test job)"
-say "   Without these, automerge PRs will not merge automatically."
+say "   Without a required check, automerge merges PRs before CI finishes."
 say ""
 say "🛡️  Supply chain protection:", :blue
 say "   Cooldowns delay PRs for newly-published packages, giving the"
