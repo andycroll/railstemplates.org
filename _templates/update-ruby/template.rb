@@ -46,7 +46,7 @@ workflow = <<~'YAML'
           id: detect
           run: |
             set -euo pipefail
-            current=$(tr -d '[:space:]' < .ruby-version)
+            current=$(tr -d '[:space:]' < .ruby-version | sed 's/^ruby-//')
             latest=$(curl -fsSL "https://raw.githubusercontent.com/ruby/setup-ruby/v1/ruby-builder-versions.json" \
               | jq -r '.ruby[]' \
               | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
@@ -73,7 +73,7 @@ workflow = <<~'YAML'
             LATEST: ${{ steps.detect.outputs.latest }}
           run: |
             set -euo pipefail
-            printf '%s\n' "${LATEST}" > .ruby-version
+            sed -i -E "s/[0-9]+\.[0-9]+\.[0-9]+/${LATEST}/" .ruby-version # keeps a ruby- prefix
             if [ -f Dockerfile ]; then
               sed -i -E "s/^ARG RUBY_VERSION=.*/ARG RUBY_VERSION=${LATEST}/" Dockerfile
             fi
